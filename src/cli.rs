@@ -8,7 +8,7 @@ use std::{ffi::OsString, io::Write, path::PathBuf};
 pub fn help_options() -> HelpOptions {
     HelpOptions {
         skill: Some(
-            cli_command_kit::SkillSource::new("alexgorbatchev/einstar-vega-cli", "main")
+            cli_command_kit::SkillSource::new("alexgorbatchev/einstar-vega-cli-rust", "main")
                 .expect("the fixed skill source names a GitHub repository"),
         ),
         ..HelpOptions::default()
@@ -29,9 +29,7 @@ pub fn command(mode: Mode) -> Command {
                 .arg(Arg::new("name").value_name("NAME").help("Exact project name"))
                 .arg(Arg::new("all").long("all").action(ArgAction::SetTrue).help("Download all projects"))
                 .group(ArgGroup::new("selection").args(["name", "all"]).required(true))))
-        .subcommand(Command::new("mock").about("Run an offline scanner simulation").subcommand_required(true).subcommand(Command::new("serve").about("Serve synthetic scanner projects on all interfaces")))
-        .subcommand(Command::new("completion").about("Print shell completion setup")
-            .arg(Arg::new("shell").value_name("SHELL").required(true).value_parser(value_parser!(clap_complete::Shell)).help("Shell: bash, elvish, fish, powershell, or zsh")));
+        .subcommand(Command::new("mock").about("Run an offline scanner simulation").subcommand_required(true).subcommand(Command::new("serve").about("Serve synthetic scanner projects on all interfaces")));
     cli_command_kit::setup(root, mode, &help_options())
         .expect("fixed command tree has no skill collision")
 }
@@ -90,18 +88,9 @@ where
         writeln!(out, "{}", env!("CARGO_PKG_VERSION"))?;
         return Ok(());
     }
-    if cli_command_kit::write_skill(&command(mode), &matches, &help_options(), out)? {
-        return Ok(());
-    }
-    if let Some(("completion", child)) = matches.subcommand() {
-        let shell = *child
-            .get_one::<clap_complete::Shell>("shell")
-            .expect("required typed shell");
-        // clap_complete writes to an infallible fmt boundary; generate into
-        // memory so the actual output write remains fallible and observable.
-        let mut bytes = Vec::new();
-        clap_complete::generate(shell, &mut root, "vega-cli", &mut bytes);
-        out.write_all(&bytes)?;
+    if cli_command_kit::write_completion(&root, &matches, out)?
+        || cli_command_kit::write_skill(&root, &matches, &help_options(), out)?
+    {
         return Ok(());
     }
     // Validate after Clap resolves global flags over environment defaults.

@@ -313,4 +313,4 @@ fn device_metadata_preserves_native_cbor_scalar_and_binary_values_in_both_modes(
     }
 }
 
-const INSTALL_TEXT: &str = "Install the vega-cli skill using the Skills CLI:\n\n  npx skills add alexgorbatchev/einstar-vega-cli --skill vega-cli\n\nSkill:\n\n  https://github.com/alexgorbatchev/einstar-vega-cli/tree/main/skills/vega-cli\n";
+const INSTALL_TEXT: &str = "Install the vega-cli skill using the Skills CLI:\n\n  npx skills add alexgorbatchev/einstar-vega-cli-rust --skill vega-cli\n\nSkill:\n\n  https://github.com/alexgorbatchev/einstar-vega-cli-rust/tree/main/skills/vega-cli\n";

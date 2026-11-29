@@ -47,9 +47,9 @@ Command group; require `serve` or help.
 
 Bind `0.0.0.0:<port>` and print `mock:0.0.0.0:<port>` before serving. Two synthetic projects contain three 1024-byte zero-filled files each. Validate typed CBOR, project ownership, and byte ranges; cap request bodies at 2 MiB. Ctrl-C or Unix SIGTERM stops the listener, cancels pending request extraction, and awaits connection shutdown. Cooperative shutdown exits 0. No device or output directory is used.
 
-## `vega-cli completion <SHELL>`
+## `vega-cli completion <shell>`
 
-Print the selected shell's completion script to stdout. Require a supported `SHELL`; perform no file writes, installation, or network requests.
+Print the selected shell's completion script to stdout. Require a supported `shell`; perform no file writes, installation, or network requests.
 
 ## `vega-cli skill`
 
