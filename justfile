@@ -5,6 +5,12 @@ set dotenv-load := false
 default:
     @just --list
 
+# Prepare development dependencies
+setup:
+    rustup component add clippy rustfmt llvm-tools-preview
+    command -v cargo-llvm-cov >/dev/null || cargo install --locked cargo-llvm-cov
+    cargo fetch --locked
+
 run *args:
     cargo run --package einstar-vega-cli --bin vega-cli -- {{ args }}
 
