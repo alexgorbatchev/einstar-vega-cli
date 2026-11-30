@@ -1,101 +1,104 @@
-# Einstar Vega Downloader
+`vega-cli` browses and downloads Einstar Vega scanner projects for people who need direct access without account registration. It provides an interactive browser, headless commands, and an offline scanner simulation.
 
-A CLI tool and Terminal UI (TUI) to download files from Einstar Vega 3D Scanner **without having to make an account or register your device**. Because frankly, **fuck you** Einstar, I shouldn't have to make an account to use a 3D scanner.
+# What It Does
 
-Tested on firmware `v1.3.0-22`
+- **Browse projects**: Inspect device metadata and expand project file trees.
+- **Download safely**: Select files or complete projects while preserving existing files on failed transfers.
+- **Automate workflows**: List and download projects with compact `AGENT=1` output.
+- **Work offline**: Run a synthetic scanner service for local integration checks.
 
-## Installation
+# How It Works
 
-Download the latest pre-compiled binary for macOS, Linux, or Windows from the [Releases](https://github.com/alexgorbatchev/einstar-vega-cli/releases) page.
+- Give `vega-cli` the scanner's address with `--ip` and optionally `--port`.
+- Open the interactive browser, or list projects and download an exact project name.
+- Files land under `projects/<project-name>/` by default; choose another root with `--output`.
+- Stop the browser with `q` or Ctrl-C; pending workers finish cancellation and cleanup before the terminal is restored.
 
-1. Download the archive for your operating system (e.g., `vega-cli_Windows_x86_64.zip` or `vega-cli_Darwin_arm64.tar.gz`).
-2. Extract the archive.
-3. Plug in the scanner using a high-speed USB-C cable (otherwise transferring large point cloud data will take forever).
-4. Run the `vega-cli` executable from your terminal.
+# How it Really Works
 
-## Configuration
+- Requests use the scanner's plaintext HTTP interface without authentication. Redirects, proxies, automatic retries, and decompression are disabled. Metadata requests have a 30-second deadline and 16 MiB response limit; file transfers remain cancellable without an overall deadline.
+- With `--all`, a project whose files cannot be listed is reported as a failure and the others still download.
+- Each file is staged beside its destination. Exact length, flush, sync, and close checks precede atomic replacement. Failed transfers preserve existing bytes. Earlier completed files remain when another file fails; retries download requested files again.
+- Selection uses file identities. Selecting both a directory and its child downloads each file once; one interactive download runs at a time. The browser skips the `Logs` project, while headless operations include every returned project.
+- Progress and results go to stdout, with byte progress at most once per tenth of a file; a returned error is printed once on stderr. `AGENT=1` selects tab-separated tables and compact progress; human mode uses aligned tables and status lines. Displayed control characters are escaped and home paths use `~`.
+- Exit 0 means success; 64 means invalid input; 130 means cancellation. Exit 6 signals file failures or a non-cancellation error after publication; exit 1 covers other failures. Cancellation can leave earlier files published. Cleanup errors preserve staging recovery paths and distinguish already-published destinations.
+- The mock binds all interfaces on the selected port and serves synthetic zero-filled files. Ctrl-C and Unix SIGTERM stop requests and release the listener. Rename and delete show unsupported notices and make no device writes.
 
-You can configure the scanner connection either via command-line flags or environment variables:
+# Prerequisites
 
-| Flag | Environment Variable | Default | Description |
-|------|----------------------|---------|-------------|
-| `--ip` | `VEGA_IP` | (none) | **Required** - The IP address of the Einstar Vega scanner |
-| `--port`, `-p` | `VEGA_PORT` | `8080` | Port used by the Einstar Vega scanner or mock server |
-| `--output`, `-o` | `VEGA_OUTPUT` | `projects` | Directory where downloaded files and projects will be stored |
+- An [Einstar Vega](https://www.einstar.com/) reachable over its HTTP interface, normally port 8080, for device operations.
+- Terminal stdin and stdout for interactive browsing. Headless commands and the mock work without a terminal.
 
-## Usage
+# Installation
 
-### 1. Interactive Terminal UI (TUI)
+Download the archive for your platform from [GitHub Releases](https://github.com/alexgorbatchev/einstar-vega-cli/releases), such as `vega-cli_Darwin_arm64.tar.gz` or `vega-cli_Windows_x86_64.zip`, and put the `vega-cli` executable on `PATH`. Releases cover Linux, macOS, and Windows on x86_64 and arm64. Contributor build instructions are in [AGENTS.md](AGENTS.md).
 
-To launch the full interactive interface to explore and select folders/files to download:
+The last revision of the earlier Go implementation is on the `go-legacy` branch.
+
+# Quick Start
 
 ```sh
-./vega-cli --ip <scanner_ip>
+vega-cli --ip 192.168.30.3
+AGENT=1 vega-cli projects --ip 192.168.30.3
+vega-cli download 'Project1' --ip 192.168.30.3 --output ./scans
+vega-cli download --all --ip 192.168.30.3
 ```
 
-Alternatively, set the environment variable:
+For the offline simulation, run `vega-cli mock --port 8080` in one terminal, then:
+
 ```sh
-export VEGA_IP=192.168.30.3
-./vega-cli
+AGENT=1 vega-cli projects --ip 127.0.0.1 --port 8080
 ```
 
-**TUI Controls:**
-*   `Arrow Keys` - Navigate the file tree
-*   `Enter` - Expand/collapse directories
-*   `Space` - Multi-select files and directories
-*   `d` - Download selected (or highlighted) files/directories
-*   `q` - Quit the application
-*   `x` / `r` - Delete / Rename (Experimental - may be unsupported by the device API)
+Sample Output (tab-separated):
 
-### 2. Headless CLI Subcommands
-
-For automation, scripting, or quick inspection, `vega-cli` provides headless subcommands that don't launch the TUI:
-
-#### List Available Projects
-List all projects stored on the scanner with their paths and timestamps:
-```sh
-./vega-cli projects --ip <scanner_ip>
+```text
+NAME	PATH	DATE TIME
+Project1	/mnt/sdcard/Project1	2023-10-27T10:00:00Z
+Project2	/mnt/sdcard/Project2	2023-10-28T11:00:00Z
 ```
 
-#### Get Scanner Hardware Status
-Display hardware/firmware details, battery level, storage paths, and active state:
-```sh
-./vega-cli info --ip <scanner_ip>
-```
+# Commands
 
-#### Direct Headless Download
-Download an entire project (or all projects) directly from the command line:
-```sh
-# Download a specific project
-./vega-cli download "Project1" --ip <scanner_ip> --output ./my-scans
+| Command | Same as | Purpose |
+| :--- | :--- | :--- |
+| `vega-cli` | — | Open the interactive browser. |
+| `vega-cli projects` | `vega-cli project list` | List projects, their paths, and their dates. |
+| `vega-cli info` | `vega-cli device inspect` | Show hardware, firmware, battery, and storage details. |
+| `vega-cli download [NAME]` | `vega-cli project download [NAME]` | Download one project, or every project with `--all`. |
+| `vega-cli mock` | `vega-cli mock serve` | Run the offline simulation. |
+| `vega-cli completion <shell>` | — | Print a shell completion script. |
+| `vega-cli skill` | — | Print the agent skill's installation pointer. |
 
-# Download all available projects
-./vega-cli download --all --ip <scanner_ip>
-```
+# Options & Flags
 
-### 3. Local Offline Mock Server
-Start a mock scanner API server on your local machine to test or inspect the CLI/TUI:
-```sh
-# Starts mock server on port 8080 (default)
-./vega-cli mock
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--ip <host>` | — | Empty | Device address; `VEGA_IP` supplies the default. |
+| `--port <port>` | `-p` | `8080` | Scanner or mock listener port; `VEGA_PORT` supplies the default. |
+| `--output <path>` | `-o` | `projects` | Download root, including `.`; `VEGA_OUTPUT` supplies the default. |
+| `--version` | `-V`, `-v` | `false` | Print the raw version and exit. |
+| `--help` | `-h` | `false` | Print help. |
 
-# Start on a custom port
-./vega-cli mock --port 9090
-```
-With the mock server running on a custom port, you can connect the CLI/TUI to it locally:
-```sh
-./vega-cli --ip localhost --port 9090
-```
+An empty environment variable counts as unset.
 
-## Acknowledgements
+`vega-cli download [NAME]` and `vega-cli project download [NAME]`:
 
-This Go implementation is a rewrite of the original Python [rabits/einstar-vega-extract](https://github.com/rabits/einstar-vega-extract) script. 
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--all` | — | `false` | Download all projects instead of one exact `NAME`. |
 
-## Details
+# Interactive Controls
 
-### Project structure
+Use arrows, Home, End, PageUp, and PageDown to navigate; `j`, `k`, `g`, and `G` also move, `J` enters an expanded directory, and `K` returns to its parent. Enter toggles directories, Right expands, and Left collapses. Space toggles selection, `d` downloads selected or focused files and clears the selection, and `q` quits. `r` and `x` report unsupported rename and delete operations.
 
-```
+At narrow widths the browser hides the size column to keep file names visible. Resize the terminal to show more of long names and device metadata.
+
+# Project Files
+
+Contents observed in downloaded projects:
+
+```text
 <project name>/
   - cloud.bin  # Pointcloud data?
   - mesh.beb  # Should contain mesh surface data
@@ -118,10 +121,16 @@ This Go implementation is a rewrite of the original Python [rabits/einstar-vega-
       - TexCCF.txt  # Texture Near camera params
 ```
 
-### Communication
+# Agent Usage
 
-WARNING: It's simple plaintext HTTP on 8080 port with no auth (so please don't connect the device to unknown wifi networks - anyone can get your data!). Usually the device responds with simple binary serialization CBOR, so you can read the response and send POST requests back.
+Run `AGENT=1 vega-cli skill` for the offline Skills CLI installation pointer. The local operational guide is [skills/vega-cli/SKILL.md](skills/vega-cli/SKILL.md).
 
-Also it uses websocket (port 8081), but it's unnecessary for our extraction needs.
+# Compatibility
 
-When you connect the camera via USB-C cable to your computer - it creates a network interface for data transfer.
+GitHub-hosted Linux CI verifies the local HTTP, filesystem, process, and terminal workflows. Physical-device behavior and macOS/Windows execution remain unverified; Windows reserved filenames and alternate data streams have not been validated. The Go implementation was tested against firmware `v1.3.0-22`; this implementation sends the same requests but has not been run against a scanner.
+
+Protocol behavior follows the Go implementation, which credits [rabits/einstar-vega-extract](https://github.com/rabits/einstar-vega-extract).
+
+# License
+
+[MIT License](LICENSE), copyright 2026 Alex Gorbatchev.

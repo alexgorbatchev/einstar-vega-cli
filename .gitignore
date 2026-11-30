@@ -1,3 +1,5 @@
-dist/
-/vega-cli
-
+/target/
+/.tmp/
+/bin/
+/.codegraph/
+/.pi-subagents/
