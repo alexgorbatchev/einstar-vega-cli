@@ -1,6 +1,6 @@
 ---
 created_on: 2026-10-14 20:10
-last_modified: 2026-10-14 20:10
+last_modified: 2026-11-30 14:00
 status: current
 ---
 
@@ -11,6 +11,9 @@ Use `--help` or `-h` on a command to print its help without device access. Agent
 - `vega-cli help`
 - `vega-cli help device`
 - `vega-cli help device inspect`
+- `vega-cli help info`
+- `vega-cli help projects`
+- `vega-cli help download`
 - `vega-cli help project`
 - `vega-cli help project list`
 - `vega-cli help project download`

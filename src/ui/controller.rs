@@ -1,7 +1,7 @@
 use super::{Action, Model, Update, render};
 use crate::{Error, Result, workflow};
 use crossterm::event::{self, Event};
-use einstar_vega::{CancellationToken, Client, NodeKind, ProjectTree};
+use einstar_vega::{CancellationToken, Client, NodeKind, Progress, ProjectTree};
 use ratatui::{Terminal, backend::Backend};
 use std::{
     io::{self, IsTerminal},
@@ -125,10 +125,23 @@ async fn load(client: Client, token: CancellationToken, tx: mpsc::Sender<Update>
             return;
         }
     };
-    for (name, project) in projects {
-        if name == "Logs" {
-            continue;
+    let projects = projects
+        .into_iter()
+        .filter(|(name, _)| name != "Logs")
+        .collect::<Vec<_>>();
+    // Every project appears at once; files follow as each listing arrives, and
+    // sizes last, so that large projects cannot hide the ones after them.
+    for (name, project) in &projects {
+        let update = match ProjectTree::new(name, project.clone(), []) {
+            Ok(tree) => Update::Tree(tree),
+            Err(error) => Update::Log(format!("ERROR: building {name}: {error}")),
+        };
+        if !send(&tx, &token, update).await {
+            return;
         }
+    }
+    let mut files = Vec::new();
+    for (name, project) in projects {
         let paths = match client.list_files(&project.path, &token).await {
             Ok(paths) => paths,
             Err(error) => {
@@ -159,29 +172,29 @@ async fn load(client: Client, token: CancellationToken, tx: mpsc::Sender<Update>
                 continue;
             }
         };
-        let files = tree
-            .nodes()
-            .iter()
-            .filter(|node| node.kind == NodeKind::File)
-            .map(|node| (node.id, node.path.clone()))
-            .collect::<Vec<_>>();
+        files.extend(
+            tree.nodes()
+                .iter()
+                .filter(|node| node.kind == NodeKind::File)
+                .map(|node| (name.clone(), node.id, node.path.clone())),
+        );
         if !send(&tx, &token, Update::Tree(tree)).await {
             return;
         }
-        for (node, path) in files {
-            let update = match client.file_size(&path, &token).await {
-                Ok(size) => Update::Size {
-                    project: name.clone(),
-                    node,
-                    size,
-                },
-                Err(error) => Update::Log(format!("ERROR: getting size of {path}: {error}")),
-            };
-            if !send(&tx, &token, update).await {
-                return;
-            }
-            tokio::select! { biased; _ = token.cancelled() => return, _ = tokio::time::sleep(Duration::from_millis(20)) => {} }
+    }
+    for (project, node, path) in files {
+        let update = match client.file_size(&path, &token).await {
+            Ok(size) => Update::Size {
+                project,
+                node,
+                size,
+            },
+            Err(error) => Update::Log(format!("ERROR: getting size of {path}: {error}")),
+        };
+        if !send(&tx, &token, update).await {
+            return;
         }
+        tokio::select! { biased; _ = token.cancelled() => return, _ = tokio::time::sleep(Duration::from_millis(20)) => {} }
     }
 }
 
@@ -311,8 +324,10 @@ where
                                         workflow::download(&client, &output, &jobs, &token, |event| {
                                             let update = match event {
                                                 workflow::DownloadEvent::Progress { path, progress } => Update::Progress { path, progress },
+                                                workflow::DownloadEvent::Started { path, size, .. } => Update::Progress { path, progress: Progress { downloaded: 0, total: size } },
                                                 workflow::DownloadEvent::Published(path) => Update::Log(format!("Published {}", cli_command_kit::display_path(&path))),
                                                 workflow::DownloadEvent::Failed { path, error } => Update::Log(format!("ERROR: {}: {error}", cli_command_kit::display_path(&path))),
+                                                workflow::DownloadEvent::Scanning { .. } | workflow::DownloadEvent::Found { .. } | workflow::DownloadEvent::ListFailed { .. } => return Ok(()),
                                             };
                                             // Progress is transient: a full bounded UI queue
                                             // may coalesce it. Results remain in the owned join.

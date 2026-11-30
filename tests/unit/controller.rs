@@ -103,8 +103,8 @@ async fn metadata_loader_retains_independent_failures_and_valid_updates() {
         ("connect", "Could not connect", 0),
         ("info", "fetching device info", 1),
         ("projects", "fetching projects", 0),
-        ("list", "listing Project", 0),
-        ("tree", "building Project", 0),
+        ("list", "listing Project", 1),
+        ("tree", "building Project", 1),
         ("size", "getting size", 1),
         ("", "Connected successfully", 1),
     ] {

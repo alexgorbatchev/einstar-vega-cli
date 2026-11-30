@@ -1,6 +1,6 @@
 ---
 created_on: 2026-10-14 14:35
-last_modified: 2026-11-06 00:59
+last_modified: 2026-11-30 14:00
 status: current
 ---
 
@@ -20,7 +20,7 @@ Follow the build-storage rules in `../../AGENTS.md`. This package shares the roo
 ## Contracts
 
 - Use native CBOR values for device metadata and typed request structs. Do not coerce binary values into JSON text or infer the undocumented first list-result item's semantics.
-- Keep file-info requests as raw path bytes and sizes as exact eight-byte big-endian integers. Downloads must reject both truncated and oversized payloads.
+- Send POST bodies without a Content-Type and with title-case headers, as the firmware-tested Go client did. Keep file-info requests as raw path bytes and sizes as exact eight-byte big-endian integers. Downloads must reject both truncated and oversized payloads.
 - Do not enable HTTP redirects, automatic retries, proxies, or decompression. Keep cancellation effective during pending response and output writes.
 - Keep remote POSIX paths distinct from native output paths. Validate before normalization; URL parsing elides explicit default ports.
 - Keep tree IDs scoped to their owning tree and selections deduplicated. Never recover identity from display labels.

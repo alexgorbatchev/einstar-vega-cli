@@ -30,7 +30,7 @@
 
 # Installation
 
-This implementation crate belongs to the `einstar-vega-cli` repository. Rust packages and release artifacts are unpublished. From a consumer beside that repository:
+This implementation crate belongs to the `einstar-vega-cli` repository. It is not published to a registry. From a consumer beside that repository:
 
 ```sh
 cargo add einstar-vega --path ../einstar-vega-cli/crates/einstar-vega
@@ -74,9 +74,9 @@ async fn main() -> einstar_vega::Result<()> {
 
 # Compatibility
 
-Requires Rust 1.98 or newer. Local HTTP and filesystem tests run on Linux; physical-device behavior and Windows/macOS execution remain unverified. Windows filename semantics, including reserved device names and colon-delimited streams, have not been validated; the output-confinement checks are verified on Linux. See [Windows naming rules](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file) when evaluating another native target. The source Go tool reports testing firmware `v1.3.0-22`, which is not a Rust hardware verification claim.
+Requires Rust 1.98 or newer. Local HTTP and filesystem tests run on Linux; physical-device behavior and Windows/macOS execution remain unverified. Windows filename semantics, including reserved device names and colon-delimited streams, have not been validated; the output-confinement checks are verified on Linux. See [Windows naming rules](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file) when evaluating another native target. The Go implementation was tested against firmware `v1.3.0-22`; this crate sends the same requests but has not been run against a scanner.
 
-Protocol behavior follows [alexgorbatchev/einstar-vega-cli](https://github.com/alexgorbatchev/einstar-vega-cli), which credits [rabits/einstar-vega-extract](https://github.com/rabits/einstar-vega-extract). The first list-result item remains opaque because the source does not establish its meaning.
+Protocol behavior follows the Go implementation on the `go-legacy` branch of [alexgorbatchev/einstar-vega-cli](https://github.com/alexgorbatchev/einstar-vega-cli), which credits [rabits/einstar-vega-extract](https://github.com/rabits/einstar-vega-extract). The first list-result item remains opaque because the source does not establish its meaning.
 
 # License
 

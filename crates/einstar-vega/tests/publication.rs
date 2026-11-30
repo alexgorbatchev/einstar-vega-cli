@@ -198,7 +198,7 @@ async fn final_symlink_and_destination_changes_are_rejected_without_following_th
     assert!(
         output
             .download(&client, &spec(), &CancellationToken::new(), |_| {
-                std::fs::create_dir(&destination).unwrap();
+                std::fs::create_dir_all(&destination).unwrap();
             })
             .await
             .is_err()

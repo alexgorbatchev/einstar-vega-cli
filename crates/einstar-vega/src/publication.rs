@@ -79,7 +79,8 @@ impl OutputDirectory {
         })
     }
 
-    /// Downloads to a private sibling staging directory and atomically replaces
+    /// Reports zero progress with the file's size once staging is ready, then
+    /// downloads to a private sibling staging directory and atomically replaces
     /// the destination only after exact-length verification, flush and sync.
     /// Successful earlier files are independent of subsequent failures.
     /// `Error::Published` means replacement succeeded but staging cleanup failed;
@@ -91,7 +92,7 @@ impl OutputDirectory {
         client: &Client,
         spec: &DownloadSpec,
         token: &CancellationToken,
-        progress: F,
+        mut progress: F,
     ) -> Result<PathBuf>
     where
         F: FnMut(Progress),
@@ -99,6 +100,10 @@ impl OutputDirectory {
         check_cancel(token)?;
         let size = client.file_size(&spec.path, token).await?;
         let mut stage = Stage::new(&self.directory, &spec.relative)?;
+        progress(Progress {
+            downloaded: 0,
+            total: size,
+        });
         let result = client
             .download(
                 &spec.path,
@@ -163,12 +168,15 @@ impl Stage {
             Err(error) => return Err(error.into()),
         };
         let temporary = format!(".vega-download-{}", uuid::Uuid::new_v4());
-        let mut builder = cap_std::fs::DirBuilder::new();
+        #[cfg(not(unix))]
+        let builder = cap_std::fs::DirBuilder::new();
         #[cfg(unix)]
-        {
+        let builder = {
             use cap_std::fs::DirBuilderExt;
+            let mut builder = cap_std::fs::DirBuilder::new();
             builder.mode(0o700);
-        }
+            builder
+        };
         parent.create_dir_with(&temporary, &builder)?;
         let work_path = relative.parent().unwrap_or(Path::new("")).join(&temporary);
         let work = match parent.open_dir_nofollow(&temporary) {

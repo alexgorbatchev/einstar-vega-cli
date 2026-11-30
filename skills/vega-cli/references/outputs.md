@@ -1,6 +1,6 @@
 ---
 created_on: 2026-10-14 20:10
-last_modified: 2026-10-14 22:22
+last_modified: 2026-11-30 14:00
 status: current
 ---
 
@@ -8,9 +8,9 @@ status: current
 
 Results and progress go to stdout. Each returned error is printed once on stderr: `ERR: <message>` in agent mode or `[ERROR] <message>` in human mode. Runtime failures do not print usage. Output failures are errors; a failed final summary does not erase publication state.
 
-Human mode uses aligned tables and `[INFO]`, `[OK]`, and `[WARN]` progress. Agent tables use tab-separated columns. Control characters in displayed data are escaped, and home-directory paths use `~`; underlying remote names and local paths retain their identities.
+Human mode uses aligned tables and plain status lines ending with `All downloads complete.` or a count of downloaded and failed files. Agent tables use tab-separated columns. Control characters in displayed data are escaped, and home-directory paths use `~`; underlying remote names and local paths retain their identities.
 
-Agent download records:
+Byte progress is reported at most once per tenth of a file. Nested metadata prints as `map[key:value]`, lists as `[a b]`, and null as `<nil>`. Agent download records, where a project that cannot be listed appears by name in place of `<destination>`:
 
 ```text
 progress:<destination>:<downloaded>/<total>

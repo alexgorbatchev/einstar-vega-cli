@@ -118,3 +118,69 @@ fn replacement_and_size_failures_preserve_native_identity_and_bounded_logs() {
     });
     assert!(model.progress.is_none());
 }
+
+#[test]
+fn listed_files_keep_the_state_of_a_project_already_shown() {
+    let mut model = Model::new();
+    let project = |name: &str, paths: Vec<RemotePath>| {
+        ProjectTree::new(
+            name,
+            ProjectInfo {
+                path: RemotePath::parse(format!("/{name}")).unwrap(),
+                date_time: String::new(),
+            },
+            paths,
+        )
+        .unwrap()
+    };
+    model.apply(Update::Tree(project("A", vec![])));
+    model.apply(Update::Tree(project("B", vec![])));
+    press(&mut model, KeyCode::Enter);
+    press(&mut model, KeyCode::Char('j'));
+    press(&mut model, KeyCode::Char(' '));
+    let file = |path| RemotePath::parse(path).unwrap();
+    model.apply(Update::Tree(project(
+        "A",
+        vec![file("/A/one"), file("/A/two")],
+    )));
+    model.apply(Update::Tree(project("B", vec![file("/B/one")])));
+    let names = model
+        .visible_rows()
+        .iter()
+        .map(|row| row.node.name.clone())
+        .collect::<Vec<_>>();
+    assert_eq!(names, ["A", "one", "two", "B"]);
+    assert_eq!(model.visible_rows()[model.focus].node.name, "B");
+    let Action::Download(jobs) = press(&mut model, KeyCode::Char('d')) else {
+        panic!("selection was lost")
+    };
+    assert_eq!(jobs[0].path().as_str(), "/B/one");
+    assert!(model.selected.is_empty(), "started downloads are unmarked");
+}
+
+#[test]
+fn letter_navigation_moves_like_the_arrow_keys() {
+    let mut model = Model::new();
+    model.apply(Update::Tree(tree()));
+    press(&mut model, KeyCode::Char('J'));
+    assert_eq!(model.focus, 0, "a collapsed directory has no visible child");
+    press(&mut model, KeyCode::Right);
+    press(&mut model, KeyCode::Char('J'));
+    assert_eq!(model.focus, 1);
+    press(&mut model, KeyCode::Right);
+    press(&mut model, KeyCode::Char('j'));
+    press(&mut model, KeyCode::Char('j'));
+    assert_eq!(model.focus, 3);
+    press(&mut model, KeyCode::Char('K'));
+    assert_eq!(model.focus, 1);
+    press(&mut model, KeyCode::Char('k'));
+    assert_eq!(model.focus, 0);
+    press(&mut model, KeyCode::Char('G'));
+    assert_eq!(model.focus, 4);
+    press(&mut model, KeyCode::Char('g'));
+    assert_eq!(model.focus, 0);
+    model.key(KeyEvent::new(KeyCode::Char('f'), KeyModifiers::CONTROL));
+    assert_eq!(model.focus, 4);
+    model.key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::CONTROL));
+    assert_eq!(model.focus, 0);
+}

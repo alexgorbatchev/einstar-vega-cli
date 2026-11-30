@@ -113,7 +113,10 @@ fn process_metadata_and_diagnostics_obey_stream_and_exit_contracts() {
             .output()
             .unwrap();
         assert!(version.status.success());
-        assert_eq!(version.stdout, b"0.1.0\n");
+        assert_eq!(
+            version.stdout,
+            concat!(env!("CARGO_PKG_VERSION"), "\n").as_bytes()
+        );
         assert!(version.stderr.is_empty());
         let skill = command().env("AGENT", agent).arg("skill").output().unwrap();
         assert!(skill.status.success());
@@ -226,7 +229,7 @@ fn child_download_publishes_all_projects_beneath_dot_output() {
     assert!(stderr.is_empty());
 }
 
-const INSTALL_TEXT: &str = "Install the vega-cli skill using the Skills CLI:\n\n  npx skills add alexgorbatchev/einstar-vega-cli-rust --skill vega-cli\n\nSkill:\n\n  https://github.com/alexgorbatchev/einstar-vega-cli-rust/tree/main/skills/vega-cli\n";
+const INSTALL_TEXT: &str = "Install the vega-cli skill using the Skills CLI:\n\n  npx skills add alexgorbatchev/einstar-vega-cli --skill vega-cli\n\nSkill:\n\n  https://github.com/alexgorbatchev/einstar-vega-cli/tree/main/skills/vega-cli\n";
 
 #[test]
 fn skill_install_help_and_existing_completion_work() {

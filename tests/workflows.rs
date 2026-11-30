@@ -123,7 +123,7 @@ async fn validation_help_version_skill_and_output_failures_are_offline() {
         )
         .await
         .unwrap();
-        assert_eq!(output, b"0.1.0\n");
+        assert_eq!(output, concat!(env!("CARGO_PKG_VERSION"), "\n").as_bytes());
         let mut output = Vec::new();
         cli::execute(
             ["vega-cli", "skill"],
@@ -248,11 +248,7 @@ async fn human_exact_project_download_reports_success_and_leaves_other_project_a
     .unwrap();
     let text = String::from_utf8(output).unwrap();
     assert!(
-        text.contains("[INFO]") && text.contains("[OK] Downloaded"),
-        "{text}"
-    );
-    assert!(
-        text.contains("Downloaded 3 files; 3 published; 0 failed."),
+        text.contains("  Done.") && text.contains("All downloads complete."),
         "{text}"
     );
     for file in ["mesh.beb", "preview.png", "frame0/DepthImg_0.dat"] {
@@ -307,10 +303,10 @@ fn device_metadata_preserves_native_cbor_scalar_and_binary_values_in_both_modes(
         let mut output = Vec::new();
         einstar_vega_cli::output::device(&mut output, mode, &info).unwrap();
         let text = String::from_utf8(output).unwrap();
-        for expected in ["21.5", "true", "null", "Bytes([0, 255])"] {
+        for expected in ["21.5", "true", "<nil>", "[0 255]"] {
             assert!(text.contains(expected), "{text}");
         }
     }
 }
 
-const INSTALL_TEXT: &str = "Install the vega-cli skill using the Skills CLI:\n\n  npx skills add alexgorbatchev/einstar-vega-cli-rust --skill vega-cli\n\nSkill:\n\n  https://github.com/alexgorbatchev/einstar-vega-cli-rust/tree/main/skills/vega-cli\n";
+const INSTALL_TEXT: &str = "Install the vega-cli skill using the Skills CLI:\n\n  npx skills add alexgorbatchev/einstar-vega-cli --skill vega-cli\n\nSkill:\n\n  https://github.com/alexgorbatchev/einstar-vega-cli/tree/main/skills/vega-cli\n";

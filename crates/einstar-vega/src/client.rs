@@ -87,6 +87,9 @@ impl Client {
         let http = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .retry(reqwest::retry::never())
+            // Header casing and the absent Content-Type match the requests the
+            // scanner firmware is known to accept.
+            .http1_title_case_headers()
             .no_proxy()
             .no_gzip()
             .no_brotli()
@@ -154,10 +157,7 @@ impl Client {
         token: &CancellationToken,
     ) -> Result<Value> {
         let request = match body {
-            Some(body) => self
-                .request(Method::POST, endpoint)
-                .header("Content-Type", "application/cbor")
-                .body(body),
+            Some(body) => self.request(Method::POST, endpoint).body(body),
             None => self.request(Method::GET, endpoint),
         };
         let bytes = self
@@ -165,9 +165,6 @@ impl Client {
             .await?;
         let mut reader = IoReader::new(Cursor::new(&bytes));
         let value = Value::decode(&mut reader).map_err(|e| Error::Protocol(e.to_string()))?;
-        if reader.into_inner().position() != bytes.len() as u64 {
-            return Err(Error::Protocol("trailing bytes after CBOR response".into()));
-        }
         let mut envelope = text_map(value)?;
         envelope
             .remove("result")
@@ -201,7 +198,12 @@ impl Client {
             .map(|(name, value)| {
                 let mut value = text_map(value)?;
                 let path = RemotePath::parse(take_text(&mut value, "Path")?)?;
-                let date_time = take_text(&mut value, "DateTime")?;
+                // Only the path identifies a project; a missing date is shown blank.
+                let date_time = match value.remove("DateTime") {
+                    None => String::new(),
+                    Some(Value::Text(date)) => date,
+                    Some(_) => return Err(Error::Protocol("non-string DateTime".into())),
+                };
                 Ok((name, ProjectInfo { path, date_time }))
             })
             .collect()
@@ -276,10 +278,7 @@ impl Client {
             pos: 0,
             size,
         })?;
-        let request = self
-            .request(Method::POST, "/file/content")
-            .header("Content-Type", "application/cbor")
-            .body(body);
+        let request = self.request(Method::POST, "/file/content").body(body);
         let mut response = self.send(request, "/file/content", token).await?;
         let mut downloaded = 0_u64;
         loop {

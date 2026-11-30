@@ -253,10 +253,10 @@ async fn cli_reports_partial_file_failures_in_both_modes_and_preserves_successfu
             assert!(text.contains("failed:"));
             assert!(text.contains("downloaded:1 published:1 failed:1"));
         } else {
-            assert!(text.contains("[INFO]"));
-            assert!(text.contains("[OK] Downloaded"));
-            assert!(text.contains("[WARN] Could not finish"));
-            assert!(text.contains("1 files; 1 published; 1 failed"));
+            assert!(text.contains("[1/2] a (0.00 MB)..."));
+            assert!(text.contains("  Done."));
+            assert!(text.contains("  Error downloading "));
+            assert!(text.contains("Downloaded 1 files; 1 failed."));
         }
         assert_eq!(
             std::fs::read(root.path().join("Project/a")).unwrap(),

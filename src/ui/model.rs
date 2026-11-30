@@ -93,11 +93,33 @@ impl Model {
         match update {
             Update::Info(info) => self.info = info,
             Update::Tree(tree) => {
+                let focused = self
+                    .visible_rows()
+                    .get(self.focus)
+                    .map(|row| (row.project.name().to_owned(), row.node.path.clone()));
+                let root = tree.root();
                 if let Some(previous) = self.trees.insert(tree.name().to_owned(), tree) {
                     for node in previous.nodes() {
-                        self.expanded.remove(&node.id);
-                        self.selected.remove(&node.id);
+                        let expanded = self.expanded.remove(&node.id);
+                        let selected = self.selected.remove(&node.id);
+                        // A project shown before its files were listed keeps its state.
+                        if previous.nodes().len() == 1 {
+                            if expanded {
+                                self.expanded.insert(root);
+                            }
+                            if selected {
+                                self.selected.insert(root);
+                            }
+                        }
                     }
+                }
+                if let Some((project, path)) = focused
+                    && let Some(position) = self
+                        .visible_rows()
+                        .iter()
+                        .position(|row| row.project.name() == project && row.node.path == path)
+                {
+                    self.focus = position;
                 }
                 self.focus = self.focus.min(self.visible_rows().len().saturating_sub(1));
             }
@@ -130,6 +152,13 @@ impl Model {
                 self.log(format!("downloaded:{completed} failed:{failures}"));
             }
         }
+    }
+
+    fn page(&mut self, direction: isize, count: usize) {
+        self.focus = self
+            .focus
+            .saturating_add_signed(direction * 10)
+            .min(count.saturating_sub(1));
     }
 
     pub fn visible_rows(&self) -> Vec<Row<'_>> {
@@ -166,14 +195,34 @@ impl Model {
         let count = rows.len();
         let current = rows.get(self.focus).map(|row| (row.node.id, row.node.kind));
         match key.code {
-            KeyCode::Down => self.focus = (self.focus + 1).min(count.saturating_sub(1)),
-            KeyCode::Up => self.focus = self.focus.saturating_sub(1),
-            KeyCode::Home => self.focus = 0,
-            KeyCode::End => self.focus = count.saturating_sub(1),
-            KeyCode::PageDown => {
-                self.focus = self.focus.saturating_add(10).min(count.saturating_sub(1))
+            KeyCode::Char('f') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.page(1, count);
             }
-            KeyCode::PageUp => self.focus = self.focus.saturating_sub(10),
+            KeyCode::Char('b') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.page(-1, count);
+            }
+            KeyCode::Down | KeyCode::Char('j') => {
+                self.focus = (self.focus + 1).min(count.saturating_sub(1))
+            }
+            KeyCode::Up | KeyCode::Char('k') => self.focus = self.focus.saturating_sub(1),
+            KeyCode::Home | KeyCode::Char('g') => self.focus = 0,
+            KeyCode::End | KeyCode::Char('G') => self.focus = count.saturating_sub(1),
+            KeyCode::PageDown => self.page(1, count),
+            KeyCode::PageUp => self.page(-1, count),
+            KeyCode::Char('J') => {
+                let depth = rows.get(self.focus).map(|row| row.depth);
+                if rows.get(self.focus + 1).map(|row| row.depth) > depth && depth.is_some() {
+                    self.focus += 1;
+                }
+            }
+            KeyCode::Char('K') => {
+                if let Some(depth) = rows.get(self.focus).map(|row| row.depth)
+                    && let Some(parent) =
+                        rows[..self.focus].iter().rposition(|row| row.depth < depth)
+                {
+                    self.focus = parent;
+                }
+            }
             KeyCode::Char(' ') => {
                 if let Some((id, _)) = current
                     && !self.selected.remove(&id)
@@ -236,6 +285,7 @@ impl Model {
                     self.log("No files selected".into());
                 } else {
                     self.download = DownloadState::Running;
+                    self.selected.clear();
                     return Action::Download(jobs);
                 }
             }

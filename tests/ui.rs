@@ -72,7 +72,7 @@ fn real_widgets_show_metadata_sizes_logs_and_safe_control_characters_at_narrow_w
         ("batteryValue".into(), einstar_vega::Value::Float(0.85)),
         (
             "deviceParams".into(),
-            einstar_vega::Value::Text("model:Vega_cpu:arm:64".into()),
+            einstar_vega::Value::Text("model:Vega_cpu:arm:64_calibrated".into()),
         ),
         (
             "boardInfo".into(),
@@ -101,6 +101,10 @@ fn real_widgets_show_metadata_sizes_logs_and_safe_control_characters_at_narrow_w
         "Logs",
         "85%",
         "arm:64",
+        "Device Params",
+        "Board Info",
+        "calibrated",
+        "batteryValue:",
         "main",
         "2.0 KB",
         "unsupported",

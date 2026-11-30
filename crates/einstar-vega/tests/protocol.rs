@@ -291,6 +291,54 @@ async fn malformed_metadata_and_nonstring_files_are_errors_instead_of_silent_omi
     let _ = task.await;
 }
 
+#[tokio::test]
+async fn requests_use_the_header_form_the_scanner_accepts_and_dates_are_optional() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    let task = tokio::spawn(async move {
+        use cbor4ii::core::Value::{Array, Integer, Map, Text};
+        let mut heads = Vec::new();
+        for result in [
+            Map(vec![(
+                Text("P".into()),
+                Map(vec![(Text("Path".into()), Text("/p".into()))]),
+            )]),
+            Array(vec![Integer(0), Array(vec![])]),
+        ] {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut head = vec![0; 4096];
+            let count = stream.read(&mut head).await.unwrap();
+            head.truncate(count);
+            heads.push(String::from_utf8_lossy(&head).into_owned());
+            let body = encode_value(Map(vec![(Text("result".into()), result)]));
+            let status = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            stream.write_all(status.as_bytes()).await.unwrap();
+            stream.write_all(&body).await.unwrap();
+        }
+        heads
+    });
+    let client = Client::new(&address).unwrap();
+    let token = CancellationToken::new();
+    let projects = client.projects(&token).await.unwrap();
+    assert_eq!(projects["P"].date_time, "");
+    client
+        .list_files(&projects["P"].path, &token)
+        .await
+        .unwrap();
+    let heads = task.await.unwrap();
+    assert!(heads[0].contains("\r\nHost: "), "{}", heads[0]);
+    assert!(heads[1].contains("\r\nContent-Length: "), "{}", heads[1]);
+    assert!(
+        !heads[1].to_lowercase().contains("content-type"),
+        "{}",
+        heads[1]
+    );
+}
+
 fn encode_value(value: cbor4ii::core::Value) -> Vec<u8> {
     use cbor4ii::core::{enc::Encode, utils::BufWriter};
     let mut writer = BufWriter::new(Vec::new());
@@ -299,7 +347,7 @@ fn encode_value(value: cbor4ii::core::Value) -> Vec<u8> {
 }
 
 #[tokio::test]
-async fn malformed_cbor_shapes_duplicates_trailing_data_and_fields_are_rejected() {
+async fn malformed_cbor_shapes_duplicates_and_fields_are_rejected() {
     use cbor4ii::core::Value::{self, Array, Integer, Map, Text};
     fn result(value: Value) -> Value {
         Map(vec![(Text("result".into()), value)])
@@ -333,6 +381,7 @@ async fn malformed_cbor_shapes_duplicates_trailing_data_and_fields_are_rejected(
         task.abort();
         let _ = task.await;
     }
+    // The first CBOR value is the response; anything after it is ignored.
     let mut bytes = encode_value(result(Map(vec![])));
     bytes.push(0);
     let (address, task) = server(Router::new().route(
@@ -343,19 +392,23 @@ async fn malformed_cbor_shapes_duplicates_trailing_data_and_fields_are_rejected(
         }),
     ))
     .await;
-    assert!(matches!(
+    assert!(
         Client::new(&address)
             .unwrap()
             .device_info(&CancellationToken::new())
-            .await,
-        Err(Error::Protocol(_))
-    ));
+            .await
+            .unwrap()
+            .is_empty()
+    );
     task.abort();
     let _ = task.await;
     for project in [
         Map(vec![]),
         Map(vec![(Text("Path".into()), Integer(2))]),
-        Map(vec![(Text("Path".into()), Text("/p".into()))]),
+        Map(vec![
+            (Text("Path".into()), Text("/p".into())),
+            (Text("DateTime".into()), Integer(1)),
+        ]),
     ] {
         let bytes = encode_value(result(Map(vec![(Text("P".into()), project)])));
         let (address, task) = server(Router::new().route(
