@@ -1,6 +1,6 @@
 ---
 created_on: 2026-10-14 20:10
-last_modified: 2026-11-30 14:00
+last_modified: 2026-12-16 05:38
 status: current
 ---
 
@@ -48,10 +48,6 @@ Same as `vega-cli mock serve`.
 
 Bind `0.0.0.0:<port>` and print `mock:0.0.0.0:<port>` (agent mode) or `Mock Vega server listening on :<port>...` (human mode) before serving. Two synthetic projects contain three 1024-byte zero-filled files each. Validate typed CBOR, project ownership, and byte ranges; cap request bodies at 2 MiB. Ctrl-C or Unix SIGTERM stops the listener, cancels pending request extraction, and awaits connection shutdown. Cooperative shutdown exits 0. No device or output directory is used.
 
-## `vega-cli completion <shell>`
+## Other commands
 
-Print the selected shell's completion script to stdout. Require a supported `shell`; perform no file writes, installation, or network requests.
-
-## `vega-cli skill`
-
-Print the compiled Skills CLI installation pointer verbatim in either mode. Perform no network request and read no repository files. See the publication boundary in `../SKILL.md`.
+`vega-cli help` and `vega-cli completion` are standard. `vega-cli skill` prints the skill install command offline; `vega-cli skill install <dir>` Git-installs the skill into `<dir>/vega-cli`, refusing an existing one, and prints `installed: <path>`.

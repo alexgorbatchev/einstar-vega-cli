@@ -1,6 +1,6 @@
 ---
 created_on: 2026-10-14 20:10
-last_modified: 2026-11-30 14:00
+last_modified: 2026-12-16 05:38
 status: current
 ---
 
@@ -18,6 +18,6 @@ Explicit flags take precedence over their environment variables. An empty enviro
 
 `AGENT=1` selects compact text output and agent help. Other values select human output. The interactive root still requires terminal stdin and stdout in either mode.
 
-`vega-cli project download` and `vega-cli download` accept `--all` (bool, default false), mutually exclusive with positional `NAME`. Exactly one is required. `vega-cli completion` requires `shell`: `bash`, `elvish`, `fish`, `powershell`, or `zsh`.
+`vega-cli project download` and `vega-cli download` accept `--all` (bool, default false), mutually exclusive with positional `NAME`. Exactly one is required.
 
 Connections use plaintext HTTP and the specified host and port. Proxies, redirects, automatic retries, and decompression are disabled. Metadata has a 30-second deadline and 16 MiB encoded response limit; interactive connection setup has an additional 10-second limit. File transfers await completion or cancellation without an overall deadline.

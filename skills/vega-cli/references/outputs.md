@@ -1,6 +1,6 @@
 ---
 created_on: 2026-10-14 20:10
-last_modified: 2026-11-30 14:00
+last_modified: 2026-12-16 05:38
 status: current
 ---
 
@@ -29,6 +29,6 @@ Paths and messages can contain colons; these records are compact display text, n
 | 64 | Argument/flag validation, missing or invalid device address, or interactive execution without a terminal. |
 | 130 | Cancelled operation; earlier files can still be published. |
 
-Downloads stage each file in a private sibling directory, check the declared exact byte length, flush, sync, and explicitly close before atomic replacement. Failed or cancelled transfers preserve existing files. Await shutdown before retrying. Output failure retains independent cleanup/close errors, their typed causes, and file counts. A cleanup error reports a relative staging recovery path; inspect and preserve it until recovery is decided. A published-cleanup error explicitly means the destination was replaced even though cleanup failed. Rename/delete commands are not available.
+Downloads stage each file in a private sibling directory, check the declared exact byte length, flush, sync, and explicitly close before atomic replacement. Failed or cancelled transfers preserve existing files. Await shutdown before retrying. Output failure retains independent cleanup/close errors, their typed causes, and file counts. A cleanup error reports a relative staging recovery path; inspect and preserve it until recovery is decided. A published-cleanup error explicitly means the destination was replaced even though cleanup failed.
 
-The chosen output root is trusted local configuration. Descendant directories and files reject symlink traversal on the verified Linux target. Remote POSIX paths reject dot segments and repeated separators. Linux HTTP/filesystem/terminal checks do not prove physical-device or macOS/Windows behavior; Windows reserved filename and alternate-stream semantics remain unverified.
+The chosen output root is trusted local configuration. Descendant directories and files reject symlink traversal on the verified Linux target. Remote POSIX paths reject dot segments and repeated separators.
