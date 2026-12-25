@@ -9,6 +9,7 @@ use nix::{
 use std::{
     fs::File,
     io::{Read, Write},
+    num::NonZeroU16,
     os::fd::AsFd,
     process::{Child, Command, Stdio},
     sync::{
@@ -27,20 +28,20 @@ struct Browser {
     stop: Arc<AtomicBool>,
     reader: Option<thread::JoinHandle<()>>,
     chunks: mpsc::Receiver<Vec<u8>>,
+    terminal: vt100::Parser,
     output: Vec<u8>,
 }
 impl Browser {
     fn start(port: u16, output: &std::path::Path) -> Self {
-        let pty = openpty(
-            Some(&Winsize {
-                ws_row: 30,
-                ws_col: 100,
-                ws_xpixel: 0,
-                ws_ypixel: 0,
-            }),
-            None,
-        )
-        .unwrap();
+        const ROWS: NonZeroU16 = NonZeroU16::new(30).unwrap();
+        const COLS: NonZeroU16 = NonZeroU16::new(100).unwrap();
+        let size = Winsize {
+            ws_row: ROWS.get(),
+            ws_col: COLS.get(),
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        };
+        let pty = openpty(Some(&size), None).unwrap();
         let master = File::from(pty.master);
         let slave = File::from(pty.slave);
         let flags = OFlag::from_bits_retain(fcntl(&master, FcntlArg::F_GETFL).unwrap());
@@ -88,22 +89,24 @@ impl Browser {
             stop,
             reader: Some(reader),
             chunks,
+            terminal: vt100::Parser::new(ROWS, COLS, 0),
             output: Vec::new(),
         }
     }
     fn wait(&mut self, text: &str) {
         let deadline = Instant::now() + Duration::from_secs(8);
-        while !String::from_utf8_lossy(&self.output).contains(text) {
+        loop {
+            // The renderer may leave matching cells intact and address the changed cells.
+            let screen = self.terminal.screen().contents();
+            if screen.contains(text) {
+                return;
+            }
             let chunk = self
                 .chunks
                 .recv_timeout(deadline.saturating_duration_since(Instant::now()))
-                .unwrap_or_else(|error| {
-                    panic!(
-                        "waiting for {text}: {error}: {}",
-                        String::from_utf8_lossy(&self.output)
-                    )
-                });
-            self.output.extend(chunk);
+                .unwrap_or_else(|error| panic!("waiting for {text}: {error}:\n{screen}"));
+            self.terminal.process(&chunk);
+            self.output.extend_from_slice(&chunk);
         }
     }
     fn send(&mut self, text: &[u8]) {
